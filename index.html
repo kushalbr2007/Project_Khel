@@ -1,0 +1,1062 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#8ED8F8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Project Khel</title>
+<style>
+/* ============================================================================
+   Project Khel: styles. Everything is sized in rem. JS sets the root font size
+   from the width of the game frame (390px wide = 16px), so the whole UI scales.
+   ========================================================================== */
+:root {
+  --ink: #2B2A4C;
+  --cream: #FFF6E3;
+  --sun: #FFC93C;
+  --coral: #FF6B5B;
+  --green: #2EB872;
+  --blue: #3B82F6;
+  --purple: #8E5CF7;
+  --line: rgba(43, 42, 76, .14);
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  font-family: "Andika", "Atkinson Hyperlegible", "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif;
+  color: var(--ink);
+  background: #F6DFB4;
+}
+body { position: fixed; inset: 0; }
+input, button { font-family: inherit; }
+
+/* The game frame: fills a phone; on a laptop it is a centred phone-shaped column. */
+#app {
+  position: absolute; top: 0; height: 100%; left: 50%; transform: translateX(-50%);
+  width: 100vw;
+  overflow: hidden; background: #8ED8F8;
+}
+/* Wider than a phone (laptop, tablet, landscape): a centred phone-shaped column, so the art keeps its proportions. */
+@media (min-aspect-ratio: 3/5) {
+  #app {
+    width: calc(100vh * .5); width: calc(100dvh * .5); max-width: 100vw;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, .06), 0 1rem 3rem rgba(80, 50, 10, .25);
+  }
+}
+canvas#world, canvas#fx { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+canvas#fx { z-index: 50; pointer-events: none; }
+.px { image-rendering: pixelated; display: block; }
+.hidden { display: none !important; }
+
+/* ------------------------------------------------------------------ buttons */
+.btn {
+  appearance: none; border: 0; cursor: pointer; color: #fff; background: var(--blue);
+  font-weight: 800; font-size: 1.3rem; line-height: 1.1; letter-spacing: .01em;
+  min-height: max(48px, 3.4rem); padding: .55rem 1.3rem; border-radius: .2rem;
+  box-shadow: 0 .3rem 0 rgba(0, 0, 0, .2);
+  transition: transform .08s, box-shadow .08s, filter .2s;
+}
+.btn:active:not([disabled]) { transform: translateY(.22rem); box-shadow: 0 .08rem 0 rgba(0, 0, 0, .2); }
+.btn.big { width: 100%; min-height: max(56px, 4.2rem); font-size: 1.55rem; border-radius: .2rem; }
+.btn.green { background: var(--green); }
+.btn.sun { background: var(--sun); color: var(--ink); }
+.btn.coral { background: var(--coral); }
+.btn.purple { background: var(--purple); }
+.btn.ghost { background: rgba(255, 255, 255, .85); color: var(--ink); box-shadow: 0 .25rem 0 rgba(0, 0, 0, .12); }
+.btn[disabled] { background: #C9C6D6; color: #fff; box-shadow: none; cursor: default; filter: saturate(.6); }
+.btn:focus-visible, input:focus-visible { outline: .22rem solid #fff; outline-offset: .12rem; box-shadow: 0 0 0 .4rem var(--blue); }
+
+.roundbtn {
+  position: absolute; z-index: 30; width: max(48px, 3.2rem); height: max(48px, 3.2rem);
+  border-radius: .2rem; border: 0; padding: 0; cursor: pointer; display: grid; place-items: center;
+  background: rgba(255, 255, 255, .9); box-shadow: 0 .2rem 0 rgba(0, 0, 0, .15); color: var(--ink);
+  top: calc(var(--sat) + .7rem);
+}
+.roundbtn svg { width: 55%; height: 55%; }
+#muteBtn { right: calc(var(--sar) + .8rem); }
+#homeBtn { left: calc(var(--sal) + .8rem); display: none; }
+#app.ingame #homeBtn { display: grid; }
+#app.onadmin .roundbtn, #app.onadmin #muteBtn { display: none; }
+
+/* ------------------------------------------------------------------ screens */
+.screen {
+  position: absolute; inset: 0; z-index: 10; display: none; flex-direction: column;
+  padding: calc(var(--sat) + 1rem) calc(var(--sar) + 1.1rem) calc(var(--sab) + 1rem) calc(var(--sal) + 1.1rem);
+}
+.screen.show { display: flex; }
+.screen.form { justify-content: flex-start; padding-top: calc(var(--sat) + 3.2rem); background: rgba(43, 42, 76, .28); }
+.panel {
+  background: #fff; border-radius: .2rem; padding: 1.3rem 1.2rem 1.4rem;
+  box-shadow: 0 .5rem 0 rgba(0, 0, 0, .12); display: flex; flex-direction: column; gap: .9rem;
+}
+.panel h2 { margin: 0 0 .1rem; font-size: 1.7rem; text-align: center; }
+.panel label { display: flex; flex-direction: column; gap: .3rem; font-weight: 800; font-size: 1.05rem; }
+.panel input {
+  -webkit-user-select: text; user-select: text;
+  font-size: max(16px, 1.4rem); font-weight: 700; color: var(--ink);
+  min-height: max(48px, 3.4rem); padding: .4rem 1rem; border-radius: .2rem;
+  border: .17rem solid #D9D4EC; background: #FBFAFF; width: 100%;
+}
+.panel input:focus { border-color: var(--blue); outline: none; }
+.msg { margin: 0; min-height: 1.3rem; font-size: 1rem; font-weight: 700; text-align: center; color: #C0392B; }
+.msg.ok { color: #1E8E57; }
+
+/* menu */
+#menu { justify-content: space-between; }
+.logo { text-align: center; margin-top: 2.2rem; }
+.logo h1 { margin: 0; display: flex; flex-direction: column; align-items: center; gap: .6rem; }
+.logo h1 canvas { filter: drop-shadow(.25rem .25rem 0 var(--ink)); }
+.menubtns { display: flex; flex-direction: column; gap: .75rem; padding-bottom: 3.7rem; }
+.menubtns .btn.big { min-height: max(52px, 3.6rem); font-size: 1.45rem; }
+.hello {
+  display: inline-block; margin-top: .8rem; background: rgba(255, 255, 255, .92); border-radius: .2rem; padding: .45rem 1.1rem;
+  text-align: center; font-weight: 800; box-shadow: 0 .2rem 0 rgba(0, 0, 0, .1);
+}
+.hello b { font-size: 1.45rem; color: var(--coral); }
+
+/* boy / girl picker on Create user */
+.avatars { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+.avatar {
+  display: flex; flex-direction: column; align-items: center; gap: .1rem; padding: .3rem .3rem .5rem; cursor: pointer;
+  border: .2rem solid #E3DFF2; border-radius: .2rem; background: #FBFAFF; font: inherit; font-weight: 900; font-size: 1.2rem; color: var(--ink);
+}
+.avatar canvas { width: 4.6rem; height: 5.75rem; }
+.avatar.on { border-color: var(--green); background: #E8F8EF; box-shadow: 0 .25rem 0 rgba(46, 184, 114, .3); }
+
+/* ---------------------------------------------------------------------- HUD */
+#hud { position: absolute; left: 0; right: 0; top: calc(var(--sat) + .7rem); z-index: 20; pointer-events: none; display: none; }
+#app.ingame #hud { display: block; }
+#journey {
+  margin: 0 calc(var(--sar) + 4.5rem) 0 calc(var(--sal) + 4.5rem); min-height: max(48px, 3.2rem); padding: .4rem .5rem .25rem;
+  background: rgba(255, 255, 255, .92); box-shadow: 0 .2rem 0 rgba(0, 0, 0, .2);
+}
+#meter { display: flex; gap: .15rem; }
+#meter i { flex: 1; height: 1.1rem; background: #DAD5EA; }
+#meter i.on { background: var(--sun); box-shadow: inset 0 -.25rem 0 #E39A12; }
+#app.chase #meter i.on { background: var(--coral); box-shadow: inset 0 -.25rem 0 #C93F35; }
+#places { display: flex; justify-content: space-between; margin-top: .2rem; font-size: .85rem; font-weight: 900; }
+#coins {
+  position: absolute; left: calc(var(--sal) + .8rem); top: max(56px, 3.9rem); display: flex; align-items: center; gap: .35rem;
+  background: rgba(255, 255, 255, .92); padding: .15rem .6rem; box-shadow: 0 .15rem 0 rgba(0, 0, 0, .2);
+}
+#coins .coinicon { width: .9rem; height: 1.2rem; background: var(--sun); box-shadow: inset -.2rem -.2rem 0 #E39A12, inset .15rem .15rem 0 #FFF1A0; }
+#coins b { font-size: 1.3rem; font-weight: 900; min-width: 1.2rem; }
+#coins.pop { animation: coin-pop .35s ease-out; }
+@keyframes coin-pop { 40% { transform: scale(1.3); } }
+
+/* words that jump up over the run: they never stop the game */
+#banner {
+  position: absolute; z-index: 18; left: 0; right: 0; top: 21%; padding: 0 1rem; text-align: center; pointer-events: none; visibility: hidden;
+  font-size: 2.7rem; line-height: 1.05; font-weight: 900; color: #fff; white-space: pre-line;
+  text-shadow: .15rem .15rem 0 var(--ink), -.12rem -.12rem 0 var(--ink), .15rem -.12rem 0 var(--ink), -.12rem .15rem 0 var(--ink), 0 .4rem 0 var(--ink);
+}
+#banner.go { visibility: visible; animation: slam 1.7s steps(24) both; }
+#banner.alarm { color: var(--sun); }
+@keyframes slam { 0% { transform: scale(2.6); opacity: 0; } 14% { transform: scale(.92); opacity: 1; } 22%, 82% { transform: scale(1); opacity: 1; } 100% { transform: scale(1); opacity: 0; visibility: hidden; } }
+
+/* the question: a speaker and three letters over the world */
+#ask {
+  position: absolute; z-index: 20; left: 0; right: 0; bottom: 0; display: none; flex-direction: column; align-items: center; gap: .6rem;
+  padding: 0 calc(var(--sar) + .8rem) calc(var(--sab) + 1.1rem) calc(var(--sal) + .8rem);
+}
+#ask.show { display: flex; }
+#replay {
+  display: flex; align-items: center; gap: .5rem; min-height: 48px; padding: .3rem .9rem; border: 0; cursor: pointer;
+  font-size: 1.1rem; font-weight: 900; color: #fff; background: var(--purple); box-shadow: 0 .25rem 0 #5E35BF;
+}
+#replay svg { width: 1.7rem; height: 1.7rem; flex: none; }
+#choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; width: 100%; }
+.choice {
+  height: 7.6rem; padding: 0; display: grid; place-items: center; cursor: pointer; background: #fff; border: .25rem solid var(--ink);
+  box-shadow: inset 0 -.5rem 0 #DAD5EA, 0 .3rem 0 rgba(0, 0, 0, .25); animation: tile-in .22s steps(5) both;
+}
+.choice:nth-child(2) { animation-delay: .04s; } .choice:nth-child(3) { animation-delay: .08s; }
+@keyframes tile-in { 0% { transform: translateY(60%) scale(.4); } 70% { transform: translateY(-8%) scale(1.06); } 100% { transform: none; } }
+.choice:active { transform: translateY(.2rem); }
+.choice.right { background: #8BE9A8; box-shadow: inset 0 -.5rem 0 var(--green); }
+.choice.wrong { background: #FFC2AE; box-shadow: inset 0 -.5rem 0 #E8873A; opacity: .75; }
+
+/* ------------------------------------------------------------ pop-up cards */
+#card {
+  position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 1.5rem;
+  background: rgba(43, 42, 76, .38); opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s;
+}
+#card.show { opacity: 1; visibility: visible; }
+#card .box {
+  width: 100%; background: #fff; border-radius: .2rem; padding: 2rem 1.4rem 1.7rem; text-align: center;
+  box-shadow: 0 .6rem 0 rgba(0, 0, 0, .14); transform: scale(.85); transition: transform .35s cubic-bezier(.2, 1.4, .4, 1);
+  display: flex; flex-direction: column; gap: 1rem; align-items: center;
+}
+#card.show .box { transform: scale(1); }
+#card h2 { margin: 0; font-size: 2.6rem; line-height: 1.05; }
+#card p { margin: 0; font-size: 1.5rem; font-weight: 800; color: #5B5880; }
+#card .face { width: 5.5rem; height: 5.5rem; }
+
+#done { justify-content: center; align-items: center; text-align: center; gap: 1.2rem; background: linear-gradient(#7B5BF2, #FF8FB1 70%, #FFC93C); color: #fff; z-index: 35; }
+#done h2 { margin: 0; font-size: 3rem; line-height: 1.05; text-shadow: 0 .25rem 0 rgba(0, 0, 0, .18); }
+#done p { margin: 0; font-size: 1.4rem; font-weight: 800; }
+#done .star { width: 9rem; height: 9rem; animation: spin 3s ease-in-out infinite; filter: drop-shadow(0 .4rem 0 rgba(0, 0, 0, .2)); }
+@keyframes spin { 0%, 100% { transform: rotate(-8deg) scale(1); } 50% { transform: rotate(8deg) scale(1.12); } }
+
+#toast {
+  position: absolute; z-index: 60; left: 50%; bottom: calc(var(--sab) + 5.4rem); transform: translate(-50%, 1rem);
+  background: var(--ink); color: #fff; padding: .7rem 1.2rem; border-radius: .2rem; font-weight: 800; font-size: 1.05rem;
+  max-width: 88%; text-align: center; opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s;
+}
+#app.ingame #toast { bottom: calc(var(--sab) + 15rem); } /* never over the letters */
+#toast.show { opacity: .95; transform: translate(-50%, 0); }
+
+/* ------------------------------------------------------------ teacher page */
+#admin {
+  background: #FFF6E3; z-index: 15; padding: 0; gap: 0;
+}
+.thead {
+  display: flex; align-items: center; gap: .6rem; padding: calc(var(--sat) + .7rem) calc(var(--sar) + .9rem) .7rem calc(var(--sal) + .9rem);
+  background: #fff; box-shadow: 0 .15rem 0 var(--line);
+}
+.thead h2 { margin: 0; flex: 1; font-size: 1.5rem; }
+.thead .btn { min-height: max(48px, 3rem); font-size: 1.05rem; padding: .4rem .9rem; }
+.tscroll {
+  flex: 1; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+  padding: .9rem calc(var(--sar) + .9rem) calc(var(--sab) + 1.2rem) calc(var(--sal) + .9rem);
+  display: flex; flex-direction: column; gap: .9rem;
+}
+.gate input {
+  -webkit-user-select: text; user-select: text; font-size: max(16px, 1.3rem); font-weight: 800; min-height: max(48px, 3.4rem);
+  padding: .3rem 1rem; border: .17rem solid #D9D4EC; background: #fff; color: var(--ink);
+}
+.gate { display: flex; flex-direction: column; gap: .8rem; padding: 1.2rem; }
+.gate p { margin: 0; font-weight: 700; }
+.note { margin: 0; font-weight: 700; color: #5B5880; }
+.tabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; }
+.tabs button { min-height: 48px; border: 0; background: #E9E4F7; color: var(--ink); font-weight: 900; font-size: 1.05rem; cursor: pointer; }
+.tabs button[aria-pressed="true"] { background: var(--purple); color: #fff; }
+#clips { display: flex; flex-direction: column; gap: .6rem; }
+.clip { background: #fff; padding: .6rem .7rem; box-shadow: 0 .2rem 0 var(--line); display: grid; grid-template-columns: auto 1fr; gap: .3rem .7rem; align-items: center; }
+.clip > b { font-size: 2rem; min-width: 2.4rem; text-align: center; }
+.clip .hint { font-weight: 800; }
+.clip .state { font-size: .95rem; font-weight: 700; color: #7B7899; }
+.clip.saved .state { color: #1E8E57; }
+.clip.draft { outline: .2rem solid var(--sun); }
+.clip.draft .state { color: #B26A00; }
+.clip .acts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.clip .btn { min-height: 48px; font-size: 1.05rem; padding: .3rem; }
+.clip .btn.on { animation: blink .8s steps(2) infinite; }
+@keyframes blink { 50% { filter: brightness(1.35); } }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="world"></canvas>
+
+  <!-- Over the run: how far along the journey is, the coins, the shout-outs and the question -->
+  <div id="hud" aria-hidden="true">
+    <div id="journey"><div id="meter"></div><div id="places"><span id="placeA"></span><span id="placeB"></span></div></div>
+    <div id="coins"><span class="coinicon"></span><b id="coinN">0</b></div>
+  </div>
+  <div id="banner" role="status"></div>
+  <div id="ask">
+    <button id="replay" type="button" aria-label="Hear it again"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9 H8 L13 5 V19 L8 15 H4 Z" fill="currentColor"/><path d="M16.5 8.5 Q19 12 16.5 15.5 M19.5 5.5 Q24 12 19.5 18.5"/></svg><span id="prompt"></span></button>
+    <div id="choices"></div>
+  </div>
+
+  <!-- Main menu -->
+  <section id="menu" class="screen">
+    <div class="logo"><h1 id="title" aria-label="Project Khel"></h1>
+      <div class="hello hidden" id="hello">Hi <b id="helloName">friend</b>! <span id="helloCoins"></span></div>
+    </div>
+    <div class="menubtns" id="menuOut">
+      <button class="btn big green" data-go="create">Create user</button>
+      <button class="btn big" data-go="login">Login</button>
+      <button class="btn big purple" data-go="admin">Admin</button>
+    </div>
+    <div class="menubtns hidden" id="menuIn">
+      <button class="btn big green" id="playBtn">Play</button>
+      <button class="btn big ghost" id="logoutBtn">Log out</button>
+    </div>
+  </section>
+
+  <!-- Create user -->
+  <section id="create" class="screen form">
+    <form class="panel" id="createForm" autocomplete="off" novalidate>
+      <h2>Make my account</h2>
+      <div class="avatars" role="radiogroup" aria-label="Pick your runner">
+        <button type="button" class="avatar on" data-avatar="boy" role="radio" aria-checked="true"><canvas class="px" width="48" height="60"></canvas>Boy</button>
+        <button type="button" class="avatar" data-avatar="girl" role="radio" aria-checked="false"><canvas class="px" width="48" height="60"></canvas>Girl</button>
+      </div>
+      <label>My name
+        <input id="cName" maxlength="16" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="letters or numbers">
+      </label>
+      <label>My secret PIN
+        <input id="cPin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="4 numbers">
+      </label>
+      <p class="msg" id="cMsg" role="alert"></p>
+      <button class="btn big green" type="submit" id="cGo">Make my account</button>
+      <button class="btn ghost" type="button" data-go="menu">Back</button>
+    </form>
+  </section>
+
+  <!-- Login -->
+  <section id="login" class="screen form">
+    <form class="panel" id="loginForm" autocomplete="off" novalidate>
+      <h2>Welcome back!</h2>
+      <label>My name
+        <input id="lName" maxlength="16" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="username" placeholder="my name">
+      </label>
+      <label>My secret PIN
+        <input id="lPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="current-password" placeholder="4 numbers">
+      </label>
+      <p class="msg" id="lMsg" role="alert"></p>
+      <button class="btn big" type="submit" id="lGo">Login</button>
+      <button class="btn ghost" type="button" data-go="menu">Back</button>
+    </form>
+  </section>
+
+  <!-- Teacher page -->
+  <section id="admin" class="screen">
+    <div class="thead">
+      <button class="btn ghost" data-go="menu" aria-label="Back to menu">Back</button>
+      <h2>Voices</h2>
+      <button class="btn ghost hidden" id="tLock">Lock</button>
+    </div>
+    <div class="tscroll scroll" id="tGate">
+      <form class="gate" id="gateForm" autocomplete="off">
+        <p>Teacher password</p>
+        <input id="gatePw" type="password" autocomplete="off" placeholder="password">
+        <p class="msg" id="gateMsg" role="alert"></p>
+        <button class="btn big purple" type="submit">Enter</button>
+      </form>
+    </div>
+    <div class="tscroll scroll hidden" id="tMain">
+      <p class="note">Record your voice. Children hear it in the game as soon as you save it.</p>
+      <div class="tabs" id="tabs"></div>
+      <div id="clips"></div>
+    </div>
+  </section>
+
+  <!-- Level complete -->
+  <section id="done" class="screen">
+    <svg class="star" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6 L62 36 L94 38 L69 58 L77 90 L50 72 L23 90 L31 58 L6 38 L38 36 Z" fill="#FFD84D" stroke="#E8A317" stroke-width="5" stroke-linejoin="round"/></svg>
+    <h2 id="doneTitle">Level complete!</h2>
+    <p id="doneSub">Well done!</p>
+    <button class="btn big green" id="nextBtn" style="max-width:20rem">Keep running!</button>
+    <button class="btn big ghost" id="doneBtn" style="max-width:20rem">Menu</button>
+  </section>
+
+  <div id="card"><div class="box">
+    <svg class="face" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="#FFD84D" stroke="#E8A317" stroke-width="4"/><circle cx="35" cy="42" r="6" fill="#2B2A4C"/><circle cx="65" cy="42" r="6" fill="#2B2A4C"/><path d="M30 60 Q50 82 70 60" fill="none" stroke="#2B2A4C" stroke-width="6" stroke-linecap="round"/></svg>
+    <h2>Caught you!</h2><p>Let's try again!</p>
+    <button class="btn big green" id="cardBtn">Run again!</button>
+  </div></div>
+
+  <button class="roundbtn" id="homeBtn" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 L12 3 L21 11 M6 9.5 V21 H18 V9.5"/></svg></button>
+  <button class="roundbtn" id="muteBtn" aria-label="Music on or off"></button>
+  <div id="toast" role="status"></div>
+  <canvas id="fx"></canvas>
+</div>
+
+<script src="engine.js"></script>
+<script src="glyphs.js"></script>
+<script type="module">
+import { createWorld } from "./world.js";
+import { tidy, toWav } from "./clip.mjs";
+/* ============================================================================
+   Project Khel: front end.
+
+   Sections
+     1. Settings
+     2. Helpers
+     3. Audio                    effects and music (Web Audio), and the voice
+     4. Particles                confetti and sparkles
+     5. API and account
+     6. HUD and banner
+     7. Game controller          uses KhelEngine for all the rules, world.js to draw
+     8. Menu, create user, login
+     9. Voices page              the teacher records what children hear
+    10. Boot
+   ========================================================================== */
+(function () {
+const E = window.KhelEngine;
+
+/* ------------------------------------------------------------- 1. Settings */
+const BASE_SPEED = 8;          // rows per second on the first road, while running to the next kerb
+const SPEED_STEP = .05;        // each later stage is this much faster...
+const STREAK_SPEED = .04;      // ...and so is each right answer in a row (up to 8)
+const CHASE_SPEED = 1.1;       // everything is faster with a teacher behind you
+const ANSWER_SECONDS = 9;      // waiting this long counts as a miss
+const CREEP = 2;               // rows the view moves on in that time, so the runner slides down the screen
+const REPEAT_AFTER = 4.5;      // seconds before the question is said again
+const GAPS = [4, 3, 2, .9]; // rows between runner and teacher after 0, 1, 2 and 3 (caught) misses in a row
+const RIGHT_PAUSE = 220;       // milliseconds before the next question (after a wrong answer: when the runner is back on the kerb, plus WRONG_HOLD)
+const WRONG_HOLD = 1500;       // extra milliseconds the right and wrong letters stay lit after a miss, so the child takes them in
+
+/* -------------------------------------------------------------- 2. Helpers */
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode: ignore */ } },
+  del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
+};
+const app = $("#app");
+let toastTimer = 0;
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2800);
+}
+
+/* ---------------------------------------------------------------- 3. Audio */
+/* Effects and music are synthesised. The voice is the teacher's recording, or the default clip in voices/ where there is none. */
+const Sfx = (() => {
+  let ctx = null, master = null, muted = store.get("khel_muted") === "1", speechUnlocked = false;
+  function unlock() { // must run inside a tap: phones keep audio locked until then
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) { try { ctx = new AC(); master = ctx.createGain(); master.gain.value = .45; master.connect(ctx.destination); } catch (e) { ctx = null; } }
+    }
+    if (ctx && ctx.state === "suspended") ctx.resume();
+    if (!speechUnlocked && "speechSynthesis" in window) { // iOS only allows speech after a first call made inside a tap
+      speechUnlocked = true;
+      try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch (e) { /* ignore */ }
+    }
+  }
+  function tone(freq, start, dur, o) {
+    if (!ctx || muted) return;
+    o = o || {};
+    const t0 = ctx.currentTime + start, osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = o.type || "sine"; osc.frequency.setValueAtTime(freq, t0);
+    if (o.slideTo) osc.frequency.exponentialRampToValueAtTime(o.slideTo, t0 + dur);
+    const peak = o.gain == null ? .3 : o.gain;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + (o.attack || .012)); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    let node = osc;
+    if (o.lowpass) { const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = o.lowpass; osc.connect(f); node = f; }
+    node.connect(g); g.connect(master);
+    osc.start(t0); osc.stop(t0 + dur + .05);
+  }
+  const PENTA = [523.25, 587.33, 659.25, 783.99, 880.0]; // C5 D5 E5 G5 A5: each streak step is higher
+
+  // ---- background music: a bouncy 8-bar loop over C-G-Am-F, synthesised, scheduled a little ahead
+  const beat = (bpm) => 60 / bpm / 2; // length of an eighth note
+  let STEP = beat(132);
+  const MELODY = [ // MIDI notes, null = rest; 8 bars of 8 eighths. The 2nd half answers the 1st.
+    76, null, 79, 76, 72, null, 74, 76,   74, null, 71, 74, 79, null, 74, null,
+    72, null, 69, 72, 76, null, 74, 72,   69, null, 72, 69, 67, null, null, null,
+    76, null, 79, 76, 72, null, 74, 76,   74, null, 71, 74, 79, null, 81, 79,
+    72, null, 76, 79, 81, null, 79, 76,   72, null, 74, 76, 72, null, null, null,
+  ];
+  const BASS = [48, 43, 45, 41]; // C2-ish roots of C, G, Am, F, one chord per bar
+  const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  let musicWanted = false, musicOn = false, musicGain = null, nextT = 0, step = 0, musicTimer = 0, noiseBuf = null, ducked = false;
+  const MUSIC_VOL = .45, DUCK_VOL = .12;
+  function mnote(t, freq, dur, type, gain) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + .015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(musicGain); o.start(t); o.stop(t + dur + .05);
+  }
+  function drum(t, kick) {
+    if (kick) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(50, t + .12); g.gain.setValueAtTime(.35, t); g.gain.exponentialRampToValueAtTime(0.0001, t + .15); o.connect(g); g.connect(musicGain); o.start(t); o.stop(t + .2); return; }
+    if (!noiseBuf) { noiseBuf = ctx.createBuffer(1, ctx.sampleRate * .05, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = noiseBuf; f.type = "highpass"; f.frequency.value = 7000; g.gain.setValueAtTime(.06, t); g.gain.exponentialRampToValueAtTime(0.0001, t + .04);
+    s.connect(f); f.connect(g); g.connect(musicGain); s.start(t);
+  }
+  function scheduleMusic() {
+    while (nextT < ctx.currentTime + .3) {
+      const s = step % MELODY.length, i = s % 8, bar = Math.floor(s / 8) % 4;
+      if (MELODY[s]) mnote(nextT, hz(MELODY[s]), STEP * 1.7, "triangle", .2);
+      if (i % 2 === 0) mnote(nextT, hz(BASS[bar] + (i === 2 || i === 6 ? 7 : 0)), STEP * 1.8, "triangle", .26); // root, fifth, root, fifth
+      if (i === 0 || i === 4) drum(nextT, true); else if (i % 2) drum(nextT, false);
+      nextT += STEP; step++;
+    }
+  }
+  function applyMusic() {
+    const play = musicWanted && !muted && ctx && !document.hidden;
+    if (play && !musicOn) {
+      if (!musicGain) { musicGain = ctx.createGain(); musicGain.connect(master); }
+      musicGain.gain.value = ducked ? DUCK_VOL : MUSIC_VOL;
+      musicOn = true; nextT = ctx.currentTime + .05; musicTimer = setInterval(scheduleMusic, 80);
+    } else if (!play && musicOn) { musicOn = false; clearInterval(musicTimer); }
+  }
+  document.addEventListener("visibilitychange", applyMusic); // no music from a phone in a pocket
+
+  // The voice: Indian English if the phone has it, else British (closest to what Indian schools use), else any English.
+  let voice = null;
+  function pickVoice() {
+    if (!("speechSynthesis" in window)) return;
+    const vs = speechSynthesis.getVoices();
+    voice = vs.find((v) => /^en[-_]IN/i.test(v.lang)) || vs.find((v) => /^en[-_]GB/i.test(v.lang)) || vs.find((v) => /^en/i.test(v.lang)) || null;
+  }
+  try { speechSynthesis.addEventListener("voiceschanged", pickVoice); pickVoice(); } catch (e) { /* no speech */ }
+
+  return {
+    unlock() { unlock(); applyMusic(); },
+    get muted() { return muted; },
+    get ctx() { return ctx; },
+    chase(on) { STEP = beat(on ? 168 : 132); }, // the music hurries when the teacher is behind you
+    /** Turns off music and effects. The voice stays on: without it there is no question to answer. */
+    setMuted(m) { muted = m; store.set("khel_muted", m ? "1" : "0"); applyMusic(); },
+    music(on) { musicWanted = on; applyMusic(); },
+    /** Turn the music down while the voice speaks. */
+    duck(on) { ducked = on; if (musicGain) musicGain.gain.setTargetAtTime(on ? DUCK_VOL : MUSIC_VOL, ctx.currentTime, .08); },
+    chime(n) { const f = PENTA[clamp(n, 1, 5) - 1]; tone(f, 0, .08, { type: "square", gain: .07 }); tone(f * 1.5, .06, .16, { type: "square", gain: .07 }); },
+    fanfare() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * .12, .35, { type: "triangle", gain: .22 }));
+      [659.25, 783.99, 1046.5].forEach((f) => tone(f, .5, 1.0, { type: "triangle", gain: .14 }));
+      tone(1568, .62, .5, { gain: .08 }); tone(2093, .74, .5, { gain: .06 });
+    },
+    gentle() { tone(294, 0, .45, { gain: .2, lowpass: 700, slideTo: 247 }); tone(220, .2, .6, { gain: .16, lowpass: 600, slideTo: 196 }); }, // soft, low, no buzzer
+    nearMiss(slowLane) { // beep beep! (tring tring! from an animal and cycle lane) ...and a soft thump as the runner lands
+      [0, .16].forEach((t) => {
+        if (slowLane) { tone(1760, t, .14, { type: "triangle", gain: .12 }); tone(2637, t, .1, { gain: .05 }); }
+        else { tone(392, t, .12, { type: "square", gain: .05, lowpass: 1500 }); tone(494, t, .12, { type: "square", gain: .05, lowpass: 1500 }); }
+      });
+      tone(170, .5, .25, { type: "square", gain: .1, lowpass: 600, slideTo: 90 });
+    },
+    whistle() { [0, .22, .44].forEach((t) => { tone(2100, t, .16, { type: "square", gain: .05 }); tone(2230, t, .16, { type: "square", gain: .05 }); }); }, // the teacher!
+    speak(text, slow) { // slow: stretch a single sound (aaa, mmm) instead of clipping it
+      if (!("speechSynthesis" in window)) return;
+      try {
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text); u.rate = slow ? .5 : .78; u.pitch = 1; u.volume = 1;
+        if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = "en-IN";
+        speechSynthesis.speak(u);
+      } catch (e) { /* speech is optional */ }
+    },
+  };
+})();
+
+/** What the child listens to. */
+const Voice = {
+  saved: {}, clips: new Map(), turn: 0, source: null, quiet: 0,
+  /** Which recordings exist. Asked at every Play, so a new recording is heard straight away. */
+  async refresh() { try { const r = await api("GET", "/api/voices"); if (r.ok) this.saved = r.data.voices || {}; } catch (e) { /* offline: use what we have */ } },
+  /** The teacher's recording for `id`, else the default clip, decoded; null if it cannot be loaded. */
+  get(id) {
+    if (!Sfx.ctx) return Promise.resolve(null);
+    const key = this.saved[id] ? "/api/voices/" + id + "?v=" + this.saved[id] : "/voices/" + id + ".mp3";
+    if (!this.clips.has(key)) this.clips.set(key, fetch(key)
+      .then((r) => { if (!r.ok) throw new Error("no clip"); return r.arrayBuffer(); }).then((b) => Sfx.ctx.decodeAudioData(b))
+      .catch(() => { this.clips.delete(key); return null; })); // try again next time
+    return this.clips.get(key);
+  },
+  play(buffer) {
+    this.stop();
+    const s = this.source = Sfx.ctx.createBufferSource(); s.buffer = buffer; s.connect(Sfx.ctx.destination); s.start();
+    this.duck(buffer.duration * 1000);
+  },
+  duck(ms) { Sfx.duck(true); clearTimeout(this.quiet); this.quiet = setTimeout(() => Sfx.duck(false), ms + 150); },
+  async say(item) {
+    this.stop(); const turn = this.turn;
+    const clip = await Promise.race([this.get(item.voice), sleep(1500)]); // slow connection: the phone's voice this once, while the clip keeps loading
+    if (turn !== this.turn) return; // the next question is already here
+    if (clip) this.play(clip); else { Sfx.speak(item.heard, item.slow); this.duck(900); }
+  },
+  stop() {
+    this.turn++;
+    if (this.source) { try { this.source.stop(); } catch (e) { /* already over */ } this.source = null; }
+    try { speechSynthesis.cancel(); } catch (e) { /* no speech */ }
+  },
+};
+
+/* ---------------------------------------------------------- 4. Particles */
+const Fx = (() => {
+  const cv = $("#fx"), ctx = cv.getContext("2d");
+  let parts = [], running = false, last = 0, W = 390, H = 844, dpr = 1;
+  const COLORS = ["#FF6B5B", "#FFC93C", "#2EB872", "#3B82F6", "#8E5CF7", "#FF8FB1", "#14B8C4"];
+  function resize(w, h, d) { W = w; H = h; dpr = d; cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
+  function loop(ts) {
+    const dt = Math.min(.05, (ts - last) / 1000); last = ts;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    parts = parts.filter((p) => p.life > 0 && p.y < H + 40);
+    for (const p of parts) {
+      p.vy += p.g * dt; p.vx *= 1 - p.drag * dt; p.vy *= 1 - p.drag * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; p.life -= dt;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.globalAlpha = clamp(p.life * 2, 0, 1); ctx.fillStyle = p.c;
+      ctx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s);
+      ctx.restore();
+    }
+    if (parts.length) requestAnimationFrame(loop); else { running = false; ctx.clearRect(0, 0, W, H); }
+  }
+  function add(list) { parts.push(...list); if (!running) { running = true; last = performance.now(); requestAnimationFrame(loop); } }
+  return {
+    resize,
+    clear() { parts = []; },
+    confetti() { // the big celebration
+      const list = [];
+      for (let i = 0; i < 150; i++) list.push({ x: Math.random() * W, y: -20 - Math.random() * 260, vx: (Math.random() - .5) * 120, vy: 80 + Math.random() * 220, g: 220, drag: .2, rot: Math.random() * 6, vr: (Math.random() - .5) * 10, s: 7 + Math.random() * 8, c: COLORS[i % COLORS.length], life: 3.2 + Math.random() * 1.5 });
+      add(list);
+    },
+    burst(x, y, n) { // a small ring of sparkles
+      const list = [];
+      for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + Math.random() * .3, v = 120 + Math.random() * 160; list.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 120, drag: 2.2, rot: 0, vr: (Math.random() - .5) * 6, s: 7 + Math.random() * 6, c: i % 2 ? "#FFC93C" : "#FFE98A", life: .9 + Math.random() * .3 }); }
+      add(list);
+    },
+  };
+})();
+
+/* -------------------------------------------------- 5. API and the account */
+function NetErr() { const e = new Error("network"); e.network = true; return e; }
+async function api(method, path, body, opts) {
+  opts = opts || {};
+  const ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), opts.timeout || 6000);
+  const headers = {};
+  const file = body instanceof Blob;
+  if (body) headers["Content-Type"] = file ? body.type : "application/json";
+  if (opts.admin !== undefined) headers["X-Admin-Password"] = opts.admin;
+  else if (Auth.token) headers.Authorization = "Bearer " + Auth.token;
+  try {
+    const r = await fetch(path, { method, headers, body: file ? body : body ? JSON.stringify(body) : undefined, signal: ctrl.signal, cache: "no-store" });
+    let data = {}; try { data = await r.json(); } catch (e) { /* empty body */ }
+    return { ok: r.ok, status: r.status, data };
+  } catch (e) { throw NetErr(); } finally { clearTimeout(to); }
+}
+
+const Auth = {
+  token: store.get("khel_token") || "",
+  user: (() => { try { return JSON.parse(store.get("khel_user") || "null"); } catch (e) { return null; } })(),
+  set(d) { this.token = d.token; this.applyMe(d); store.set("khel_token", this.token); },
+  persist() { store.set("khel_user", JSON.stringify(this.user)); },
+  applyMe(d) { this.user = { username: d.username, avatar: d.avatar === "girl" ? "girl" : "boy", progress: d.progress || {} }; this.persist(); },
+  clear() { this.token = ""; this.user = null; store.del("khel_token"); store.del("khel_user"); },
+  get loggedIn() { return !!(this.token && this.user); },
+};
+
+/** Progress is saved after every answer. If the Wi-Fi drops it keeps retrying in the background. */
+const Sync = {
+  pending: null, running: false,
+  save(progress) {
+    if (Auth.user) { Auth.user.progress = progress; Auth.persist(); }
+    this.pending = progress;
+    if (!this.running) this.run();
+  },
+  async run() {
+    this.running = true;
+    while (this.pending) {
+      const p = this.pending;
+      try {
+        const r = await api("POST", "/api/progress", p);
+        if (r.ok || r.status === 400) { if (this.pending === p) this.pending = null; }
+        else if (r.status === 401) { this.pending = null; }
+        else await sleep(3000);
+      } catch (e) { await sleep(3000); }
+    }
+    this.running = false;
+  },
+};
+/* ------------------------------------------------------- 6. HUD and banner */
+const HUD = {
+  /** The journey bar: this many steps done. */
+  journey(n) { $$("#meter i").forEach((s, i) => s.classList.toggle("on", i < n)); },
+  places(chase) {
+    app.classList.toggle("chase", chase);
+    $("#placeA").textContent = chase ? "Ashoka" : "Asawarpur"; $("#placeB").textContent = chase ? "Get away!" : "Ashoka";
+  },
+  coins(n, pop) {
+    $("#coinN").textContent = n;
+    if (pop) { const c = $("#coins"); c.classList.remove("pop"); void c.offsetWidth; c.classList.add("pop"); }
+  },
+};
+function banner(text, alarm) {
+  const b = $("#banner"); b.className = ""; b.textContent = text; void b.offsetWidth; // restart the animation
+  b.className = alarm ? "go alarm" : "go";
+}
+/** Text drawn in big pixels, `size` rem per pixel. */
+function pixelText(text, color, size) {
+  const c = Glyphs.pixel(text, color); c.className = "px"; c.style.width = c.width * size + "rem"; c.style.height = c.height * size + "rem";
+  return c;
+}
+
+/* --------------------------------------------------- 7. Game controller */
+/*
+ * All rules come from KhelEngine. This section only decides what to show and when. The runner waits at
+ * the kerb: a right tap runs across the road to the next kerb (the next letters are already there), a
+ * wrong one steps out, is nearly hit by a car, and stumbles back.
+ *   road (Asawarpur) -> through the gate -> campus, with the teacher chasing -> level complete
+ */
+const Glyphs = window.KhelGlyphs;
+let World = null; // made in boot(); stays null on a phone without 3D
+const CANCEL = { cancelled: true };
+const Game = { tok: 0, state: null, item: null, open: false, t: 0, repeated: false, coins: 0 };
+const wait = (tok, ms) => new Promise((res, rej) => setTimeout(() => (tok === Game.tok ? res() : rej(CANCEL)), ms));
+const chasing = () => !!E.currentDifficulty(Game.state).chase;
+
+function stopGame() {
+  Game.tok++; Game.open = false; Voice.stop(); Sfx.chase(false); Fx.clear();
+  $("#ask").classList.remove("show"); $("#card").classList.remove("show"); $("#banner").className = "";
+  app.classList.remove("ingame");
+}
+/** Later stages are faster, a chase is faster, and right answers in a row are faster still. */
+function setSpeed() {
+  const S = Game.state, stage = S.levelIndex * 2 + S.diffIndex;
+  World.speed = BASE_SPEED * (1 + SPEED_STEP * stage) * (1 + STREAK_SPEED * Math.min(S.streak, 8)) * (chasing() ? CHASE_SPEED : 1);
+}
+
+async function play() {
+  Sfx.unlock();
+  if (!Auth.loggedIn) return;
+  if (!World) return toast("This phone can't show the game. Try another phone or browser.");
+  stopGame();
+  const tok = ++Game.tok;
+  showScreen("game"); app.classList.add("ingame");
+  try {
+    const [r] = await Promise.all([api("GET", "/api/me").catch(() => null), Voice.refresh()]); // offline: play on with what we have
+    if (tok !== Game.tok) return;
+    if (r && r.status === 401) { goMenu(); Auth.clear(); renderMenu(); return toast("Please log in again."); }
+    if (r && r.ok) Auth.applyMe(r.data);
+    Game.coins = Auth.user.progress.coins || 0; HUD.coins(Game.coins);
+    Game.state = E.createState(Auth.user.progress);
+    World.setLook(Auth.user.avatar);
+    await startStage(tok);
+  } catch (e) { if (e !== CANCEL) { console.error(e); toast("Oops! Please try again."); } }
+}
+
+/** Begin the current stage from its start: the Asawarpur sign, or the Ashoka gate. */
+async function startStage(tok) {
+  const S = Game.state;
+  World.reset(chasing() ? "campus" : "road");
+  await beginQuestions(tok, E.currentLevel(S).name + "\n" + E.currentDifficulty(S).kid);
+}
+async function beginQuestions(tok, title) {
+  const S = Game.state, chase = chasing();
+  HUD.places(chase); HUD.journey(0); Sfx.chase(chase); setSpeed();
+  for (const it of E.poolOf(S)) Voice.get(it.voice); // load the recordings before they are needed
+  if (chase) { World.gap = GAPS[0]; Sfx.whistle(); banner("Teacher!\nRUN!", true); await wait(tok, 1300); }
+  banner(title); await wait(tok, 800);
+  ask();
+}
+
+function ask() {
+  const S = Game.state, item = Game.item = E.nextQuestion(S), box = $("#choices");
+  box.innerHTML = ""; $("#prompt").textContent = item.prompt;
+  for (const c of item.choices) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "choice"; b.dataset.key = c.key; b.setAttribute("aria-label", c.display);
+    b.append(pixelText(c.display, "#2B2A4C", c.display.length > 1 ? .145 : .2));
+    b.addEventListener("click", () => { if (Game.t > .15) answer(c.key); }); // a double tap must not answer the next question
+    box.append(b);
+  }
+  $("#ask").classList.add("show");
+  Game.t = 0; Game.repeated = false; Game.open = true;
+  setSpeed(); Voice.say(item);
+}
+/** Every frame while a question is open: say it again after a while, move the view on as the time runs out, and in a chase let the teacher creep up. */
+function questionTick(dt) {
+  if (!Game.open) return;
+  Game.t += dt;
+  if (!Game.repeated && Game.t > REPEAT_AFTER) { Game.repeated = true; Voice.say(Game.item); }
+  World.creep = CREEP * Game.t / ANSWER_SECONDS;
+  if (chasing()) { const w = Game.state.wrongInARow; World.gap = lerp(GAPS[w], GAPS[w + 1], Game.t / ANSWER_SECONDS); }
+  if (Game.t >= ANSWER_SECONDS) answer(null);
+}
+
+/** The child tapped `key` (null: ran out of time). */
+async function answer(key) {
+  if (!Game.open) return;
+  Game.open = false; World.creep = 0;
+  const tok = Game.tok, S = Game.state, item = Game.item, right = key === item.key, chase = chasing();
+  const { events } = E.applyVerdict(S, right ? "correct" : "incorrect");
+  if (right) Game.coins++;
+  Sync.save(Object.assign(E.toProgress(S), { coins: Game.coins }));
+  for (const b of $$(".choice")) { if (b.dataset.key === item.key) b.classList.add("right"); else if (b.dataset.key === key) b.classList.add("wrong"); }
+  const last = events[events.length - 1];
+  if (right) {
+    Sfx.chime((events[0].streak - 1) % 5 + 1); World.leap(); HUD.coins(Game.coins, true);
+    const p = World.runnerAt(); Fx.burst(p.x, p.y, 12);
+  }
+  HUD.journey(last.type === "difficultyComplete" || last.type === "levelComplete" ? E.RULES.GOAL : S.steps);
+  if (chase) World.gap = right ? GAPS[0] + 1 : GAPS[events[0].wrongInARow];
+  try {
+    if (right) await wait(tok, RIGHT_PAUSE);
+    else {
+      while (World.running) await wait(tok, 30); // answered on the run: reach the kerb first
+      Sfx.nearMiss(World.trip());
+      while (World.tripping) await wait(tok, 30);
+      await wait(tok, WRONG_HOLD);
+    }
+    if (last.type === "difficultyComplete") await reachAshoka(tok);
+    else if (last.type === "repeatStage") await caught(tok);
+    else if (last.type === "levelComplete") levelDone(last);
+    else ask();
+  } catch (e) { if (e !== CANCEL) throw e; }
+}
+
+async function reachAshoka(tok) {
+  $("#ask").classList.remove("show"); Voice.stop(); Sfx.fanfare(); Fx.confetti(); banner("Here comes\nAshoka!");
+  World.speed = 12; World.openGate();
+  while (World.running) await wait(tok, 60); // through the gate
+  await beginQuestions(tok, E.currentDifficulty(Game.state).kid);
+}
+/** Three misses in a row: a friendly game of tag, then back to the start of the road. */
+async function caught(tok) {
+  $("#ask").classList.remove("show"); Voice.stop(); Sfx.chase(false);
+  World.mode = "cheer"; Sfx.gentle();
+  await wait(tok, 1100);
+  $("#card").classList.add("show");
+  await new Promise((res) => { $("#cardBtn").onclick = res; });
+  Sfx.unlock(); $("#card").classList.remove("show");
+  if (tok !== Game.tok) return;
+  await startStage(tok);
+}
+function levelDone(ev) {
+  stopGame(); Sfx.fanfare(); Fx.confetti(); World.gap = World.NO_TEACHER; World.mode = "cheer";
+  $("#doneTitle").textContent = "Level " + ev.level + " complete!";
+  $("#doneSub").textContent = ev.nextLevel ? "You got away! Next: Level " + ev.nextLevel : "You finished every level!";
+  showScreen("done");
+}
+
+/* ---- the frame loop */
+let loopOn = false, lastTs = 0;
+function frame(ts) {
+  if (!loopOn) return;
+  const dt = Math.min(.05, (ts - lastTs) / 1000 || 0); lastTs = ts;
+  questionTick(dt); World.update(dt);
+  requestAnimationFrame(frame);
+}
+function startLoop() { if (loopOn || !World) return; loopOn = true; lastTs = performance.now(); requestAnimationFrame(frame); }
+function stopLoop() { loopOn = false; }
+function resize() {
+  const r = app.getBoundingClientRect(), w = Math.max(240, r.width), h = Math.max(360, r.height);
+  document.documentElement.style.fontSize = (16 * clamp(w / 390, .8, 1.35)).toFixed(2) + "px";
+  if (World) World.resize(w, h);
+  Fx.resize(w, h, Math.min(window.devicePixelRatio || 1, 2));
+}
+
+/* ------------------------------------------ 8. Menu, create user, login */
+const screens = ["menu", "create", "login", "admin", "done"];
+function showScreen(name) {
+  for (const s of screens) $("#" + s).classList.toggle("show", s === name);
+  app.classList.toggle("onadmin", name === "admin");
+  if (name === "admin") stopLoop(); else startLoop(); // the voices page needs no animation: saves battery
+  Sfx.music(name !== "admin");                        // ...and no music: the microphone would hear it
+  if (name === "admin") Voices.open(); else Voices.close();
+}
+function renderMenu() {
+  const inn = Auth.loggedIn;
+  $("#menuOut").classList.toggle("hidden", inn); $("#menuIn").classList.toggle("hidden", !inn); $("#hello").classList.toggle("hidden", !inn);
+  if (inn) { $("#helloName").textContent = Auth.user.username; const c = (Auth.user.progress && Auth.user.progress.coins) || 0; $("#helloCoins").textContent = c ? "🪙 " + c : ""; }
+  if (World && inn) World.setLook(Auth.user.avatar);
+}
+function goMenu() {
+  stopGame(); renderMenu(); showScreen("menu");
+  if (World) { World.reset("road"); World.speed = 3; World.jog(); } // the runner jogs behind the menu
+}
+
+function setMsg(el, text, ok) { el.textContent = text || ""; el.classList.toggle("ok", !!ok); }
+function wireForms() {
+  $$("[data-go]").forEach((b) => b.addEventListener("click", () => {
+    Sfx.unlock();
+    const to = b.dataset.go;
+    if (to === "menu") goMenu(); else { setMsg($("#cMsg")); setMsg($("#lMsg")); showScreen(to); }
+  }));
+  $("#cPin").addEventListener("input", (e) => { e.target.value = e.target.value.replace(/\D/g, "").slice(0, 4); });
+  $("#lPin").addEventListener("input", (e) => { e.target.value = e.target.value.replace(/\D/g, "").slice(0, 4); });
+
+  // boy / girl picker: draw both runners once, highlight the chosen one
+  let avatar = "boy";
+  $$(".avatar").forEach((b) => {
+    if (World) World.portrait($("canvas", b), b.dataset.avatar);
+    b.addEventListener("click", () => {
+      avatar = b.dataset.avatar; Sfx.unlock();
+      $$(".avatar").forEach((o) => { o.classList.toggle("on", o === b); o.setAttribute("aria-checked", String(o === b)); });
+    });
+  });
+
+  $("#createForm").addEventListener("submit", async (e) => {
+    e.preventDefault(); Sfx.unlock();
+    const name = $("#cName").value.trim(), pin = $("#cPin").value;
+    if (!/^[A-Za-z0-9]{3,16}$/.test(name)) return setMsg($("#cMsg"), "Use 3 to 16 letters or numbers for your name.");
+    if (!/^\d{4}$/.test(pin)) return setMsg($("#cMsg"), "Your PIN is 4 numbers.");
+    $("#cGo").disabled = true; setMsg($("#cMsg"), "One moment...", true);
+    try {
+      const r = await api("POST", "/api/register", { username: name, pin, avatar });
+      if (!r.ok) return setMsg($("#cMsg"), r.data.error || "Please try again.");
+      Auth.set(r.data);
+      $("#cName").value = ""; $("#cPin").value = ""; setMsg($("#cMsg"));
+      goMenu(); toast("Hi " + r.data.username + "!");
+    } catch (err) { setMsg($("#cMsg"), "Can't reach the game. Check the Wi-Fi and try again."); }
+    finally { $("#cGo").disabled = false; }
+  });
+
+  $("#loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault(); Sfx.unlock();
+    const name = $("#lName").value.trim(), pin = $("#lPin").value;
+    if (!name || !/^\d{4}$/.test(pin)) return setMsg($("#lMsg"), "Type your name and your 4 number PIN.");
+    $("#lGo").disabled = true; setMsg($("#lMsg"), "One moment...", true);
+    try {
+      const r = await api("POST", "/api/login", { username: name, pin });
+      if (!r.ok) return setMsg($("#lMsg"), r.data.error || "Please try again.");
+      Auth.set(r.data); $("#lName").value = ""; $("#lPin").value = ""; setMsg($("#lMsg"));
+      goMenu();
+    } catch (err) { setMsg($("#lMsg"), "Can't reach the game. Check the Wi-Fi and try again."); }
+    finally { $("#lGo").disabled = false; }
+  });
+
+  $("#playBtn").addEventListener("click", play);
+  $("#logoutBtn").addEventListener("click", async () => {
+    Sfx.unlock();
+    try { await api("POST", "/api/logout"); } catch (e) { /* log out locally anyway */ }
+    Auth.clear(); renderMenu();
+  });
+  $("#homeBtn").addEventListener("click", () => { Sfx.unlock(); goMenu(); });
+  $("#nextBtn").addEventListener("click", play);
+  $("#replay").addEventListener("click", () => { Sfx.unlock(); if (Game.open) Voice.say(Game.item); });
+  $("#doneBtn").addEventListener("click", () => { Sfx.unlock(); goMenu(); });
+
+  const mute = $("#muteBtn");
+  const paintMute = () => {
+    mute.innerHTML = Sfx.muted
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9 H8 L13 5 V19 L8 15 H4 Z"/><path d="M17 9 L22 15 M22 9 L17 15"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9 H8 L13 5 V19 L8 15 H4 Z"/><path d="M16.5 8.5 Q19 12 16.5 15.5 M19.5 5.5 Q24 12 19.5 18.5"/></svg>';
+    mute.setAttribute("aria-pressed", String(Sfx.muted));
+  };
+  mute.addEventListener("click", () => { Sfx.unlock(); Sfx.setMuted(!Sfx.muted); paintMute(); if (!Sfx.muted) Sfx.chime(2); });
+  paintMute();
+}
+
+/* ----------------------------------------------------------- 9. Voices page */
+/*
+ * The teacher records each letter, sound and word: Record, Stop (it plays back), Save. Saved clips live
+ * on the server, so every child hears them from then on. Anything not recorded uses the default clip.
+ */
+const MAX_RECORDING = 5000; // milliseconds
+const CLIP_RATE = 22050;
+const Voices = {
+  pw: (() => { try { return sessionStorage.getItem("khel_admin_pw") || ""; } catch (e) { return ""; } })(),
+  group: 0, drafts: new Map(), rows: new Map(), stream: null, rec: null,
+
+  open() { this.show(); },
+  close() { // let go of the microphone
+    if (this.rec) { this.rec.onstop = null; this.rec.stop(); this.rec = null; }
+    if (this.stream) { this.stream.getTracks().forEach((t) => t.stop()); this.stream = null; }
+    this.drafts.clear();
+  },
+  lock() { this.pw = ""; try { sessionStorage.removeItem("khel_admin_pw"); } catch (e) { /* ignore */ } this.close(); this.show(); },
+  async show() {
+    const inn = !!this.pw;
+    $("#tGate").classList.toggle("hidden", inn); $("#tMain").classList.toggle("hidden", !inn); $("#tLock").classList.toggle("hidden", !inn);
+    if (inn) { await Voice.refresh(); this.render(); }
+  },
+  init() {
+    $("#gateForm").addEventListener("submit", async (e) => {
+      e.preventDefault(); Sfx.unlock();
+      const pw = $("#gatePw").value;
+      try {
+        const r = await api("POST", "/api/admin/check", null, { admin: pw });
+        if (!r.ok) return setMsg($("#gateMsg"), r.data.error || "Wrong password.");
+        this.pw = pw; try { sessionStorage.setItem("khel_admin_pw", pw); } catch (err) { /* ignore */ }
+        $("#gatePw").value = ""; setMsg($("#gateMsg")); this.show();
+      } catch (err) { setMsg($("#gateMsg"), "Can't reach the server."); }
+    });
+    $("#tLock").addEventListener("click", () => this.lock());
+    E.VOICES.forEach((g, i) => {
+      const b = document.createElement("button"); b.type = "button";
+      b.addEventListener("click", () => { if (this.rec) return; this.group = i; this.render(); $("#tMain").scrollTop = 0; });
+      $("#tabs").append(b);
+    });
+  },
+  render() {
+    this.rows.clear(); $("#clips").innerHTML = "";
+    for (const c of E.VOICES[this.group].clips) {
+      const el = document.createElement("div"); el.className = "clip";
+      el.innerHTML = `<b></b><div><div class="hint"></div><div class="state"></div></div>
+        <div class="acts"><button class="btn coral rec">Record</button><button class="btn hear">Play</button><button class="btn green save">Save</button></div>`;
+      $("b", el).textContent = c.display; $(".hint", el).textContent = [c.hint, c.clue].filter(Boolean).join(" ");
+      $(".rec", el).addEventListener("click", () => this.record(c));
+      $(".hear", el).addEventListener("click", () => { Sfx.unlock(); const d = this.drafts.get(c.voice); if (d) Voice.play(d.buffer); else Voice.say(c); });
+      $(".save", el).addEventListener("click", () => this.save(c));
+      $("#clips").append(el); this.rows.set(c.voice, el); this.paint(c.voice);
+    }
+    this.paintTabs();
+  },
+  paintTabs() {
+    $$("#tabs button").forEach((b, i) => {
+      const g = E.VOICES[i], n = g.clips.filter((c) => Voice.saved[c.voice]).length;
+      b.textContent = `${g.name} ${n}/${g.clips.length}`; b.setAttribute("aria-pressed", String(i === this.group));
+    });
+  },
+  paint(id, state) { // state: "recording" | "saving" | undefined
+    const el = this.rows.get(id); if (!el) return;
+    const draft = this.drafts.has(id), saved = !!Voice.saved[id], recording = state === "recording";
+    el.classList.toggle("draft", draft); el.classList.toggle("saved", saved && !draft);
+    $(".state", el).textContent = recording ? "Listening..." : state === "saving" ? "Saving..." : draft ? "Not saved yet" : saved ? "✓ Your voice" : "Default voice";
+    $(".rec", el).textContent = recording ? "Stop" : saved || draft ? "Redo" : "Record"; $(".rec", el).classList.toggle("on", recording);
+    $(".hear", el).disabled = recording; $(".save", el).disabled = !draft || !!state;
+  },
+  async record(c) {
+    Sfx.unlock();
+    if (this.rec) { if (this.rec.clip === c) this.rec.stop(); return; } // the same button stops it
+    Voice.stop();
+    if (!navigator.mediaDevices || !window.MediaRecorder) return toast("Recording needs the https:// link of the game (or the computer it runs on).");
+    if (this.starting) return; this.starting = true;
+    try { if (!this.stream) this.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch (e) { return toast("Please allow the microphone, then tap Record again."); }
+    finally { this.starting = false; }
+    if (!$("#admin").classList.contains("show") || !this.pw) return this.close(); // left the page while the phone was asking
+    const rec = this.rec = new MediaRecorder(this.stream), parts = []; rec.clip = c;
+    rec.ondataavailable = (e) => parts.push(e.data);
+    rec.onstop = async () => {
+      clearTimeout(rec.timer); this.rec = null;
+      try {
+        const audio = await new OfflineAudioContext(1, 1, CLIP_RATE).decodeAudioData(await new Blob(parts, { type: rec.mimeType }).arrayBuffer());
+        const samples = tidy(audio.getChannelData(0), CLIP_RATE);
+        if (!samples) toast("I couldn't hear anything. Try again, a bit louder.");
+        else {
+          const buffer = Sfx.ctx.createBuffer(1, samples.length, CLIP_RATE); buffer.copyToChannel(samples, 0);
+          this.drafts.set(c.voice, { buffer, file: new Blob([toWav(samples, CLIP_RATE)], { type: "audio/wav" }) });
+          Voice.play(buffer);
+        }
+      } catch (e) { console.error(e); toast("That recording didn't work. Please try again."); }
+      this.paint(c.voice);
+    };
+    rec.start(); rec.timer = setTimeout(() => { if (rec.state === "recording") rec.stop(); }, MAX_RECORDING);
+    this.paint(c.voice, "recording");
+  },
+  async save(c) {
+    const d = this.drafts.get(c.voice); if (!d) return;
+    this.paint(c.voice, "saving");
+    try {
+      const r = await api("PUT", "/api/voices/" + c.voice, d.file, { admin: this.pw, timeout: 20000 });
+      if (r.status === 401) { this.lock(); return setMsg($("#gateMsg"), "Please type the password again."); }
+      if (!r.ok) toast(r.data.error || "That did not save. Tap Save again.");
+      else { Voice.saved[c.voice] = r.data.version; if (this.drafts.get(c.voice) === d) this.drafts.delete(c.voice); this.paintTabs(); }
+    } catch (e) { toast("No connection, so it is not saved. Tap Save again."); }
+    this.paint(c.voice);
+  },
+};
+
+/* ---------------------------------------------------------------- 10. Boot */
+async function boot() {
+  try { World = createWorld($("#world")); } catch (e) { console.error(e); }
+  $("#title").append(pixelText("Project", "#FFFFFF", .22), pixelText("Khel", "#FFC93C", .34));
+  $("#meter").innerHTML = "<i></i>".repeat(E.RULES.GOAL);
+  wireForms(); Voices.init();
+  resize(); window.addEventListener("resize", resize); window.addEventListener("orientationchange", () => setTimeout(resize, 200));
+  // phones: no pinch zoom, no pull-to-refresh, no rubber-banding (the teacher list is allowed to scroll)
+  document.addEventListener("gesturestart", (e) => e.preventDefault());
+  document.addEventListener("touchmove", (e) => { if (!e.target.closest(".scroll")) e.preventDefault(); }, { passive: false });
+  document.addEventListener("pointerdown", () => Sfx.unlock(), { once: true });
+  window.addEventListener("online", () => { if (Sync.pending && !Sync.running) Sync.run(); });
+  goMenu();
+  if (Auth.token) { // check the saved login is still good, and refresh the saved progress
+    try {
+      const r = await api("GET", "/api/me");
+      if (r.ok) Auth.applyMe(r.data); else if (r.status === 401) Auth.clear();
+    } catch (e) { /* offline: keep the saved login */ }
+    renderMenu();
+  }
+}
+boot();
+})();
+</script>
+</body>
+</html>
