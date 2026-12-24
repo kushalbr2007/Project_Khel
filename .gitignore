@@ -1,0 +1,4 @@
+node_modules/
+khel.db
+khel.db-wal
+khel.db-shm

@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: project-khel
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: ADMIN_PASSWORD
+        sync: false # you type this in on Render; it is the teacher password
